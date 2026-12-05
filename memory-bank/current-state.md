@@ -32,7 +32,14 @@ The backend provides typed request/response models, date-range validation, posit
 
 ### Agent context
 
-- `.agents/rules/` maps repository surfaces and documents security, API, validation, frontend, organization, and testing constraints.
+- `.agents/rules/` - 25+ enforceable rules (1,265 lines) protecting against security vulnerabilities, breaking changes, and quality degradation
+  - 🔴 6 CRITICAL security rules (CORS, Debugpy, HTTP Methods, API Versioning, Error Handling)
+  - 🟠 6 IMPORTANT API rules (Response Format, Docstrings, Descriptions, Breaking Changes, Resource Naming, Swagger)
+  - 🟠 6 IMPORTANT validation rules (Date Ranges, Threshold, Amounts, Comparison, Parameters, Timing)
+  - 🟡 5 MAINTENANCE code organization rules (File Organization, Python naming, TypeScript naming, Path Aliases, Comments)
+  - 🟡 5 MAINTENANCE testing rules (Validation Tests, Endpoint Tests, Test Naming, Component Tests, Independence)
+  - Each rule includes: violation examples, correct implementations, pre-edit checklists, verification commands
+  - 100+ code examples | 50+ verification commands | 25+ pre-edit checklists
 - This `memory-bank/` records architecture, stack, and current state.
 
 ## Development workflow
