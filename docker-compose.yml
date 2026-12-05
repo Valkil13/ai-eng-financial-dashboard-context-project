@@ -10,13 +10,20 @@ services:
       - /app/node_modules
     depends_on:
       - backend
+    environment:
+      - VITE_API_BASE_URL=http://backend:8000
 
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      args:
+        ENVIRONMENT: development
     ports:
       - "8000:8000"
       - "5678:5678"
     volumes:
       - ./backend:/app
+    environment:
+      - ENVIRONMENT=development
+      - FRONTEND_URL=http://localhost:5173

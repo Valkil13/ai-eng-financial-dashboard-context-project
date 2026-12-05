@@ -11,13 +11,27 @@ import {
 import { computeKPIs, computeMonthlyData } from "@/lib/financial-utils";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
+const API_ENDPOINT = `${API_BASE_URL}/api/v1/metrics`;
 
 async function fetchFinancialData(): Promise<FinancialMovement[]> {
-  const response = await fetch(`${API_BASE_URL}/api/metrics`);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch financial data: ${response.status}`);
+  try {
+    const response = await fetch(API_ENDPOINT, {
+      method: "GET",
+      headers: { "Content-Type": "application/json" },
+    });
+    
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(
+        errorData.detail || `API Error: ${response.statusText} (${response.status})`
+      );
+    }
+    
+    return await response.json();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    throw new Error(`Failed to fetch financial data: ${message}`);
   }
-  return response.json();
 }
 
 function App() {
@@ -29,12 +43,19 @@ function App() {
   useEffect(() => {
     fetchFinancialData()
       .then((movements) => {
+        if (movements.length === 0) {
+          setError("No data available from the API.");
+          return;
+        }
         setMetrics(computeKPIs(movements));
         setMonthlyData(computeMonthlyData(movements));
+        setError(null);
       })
-      .catch(() => {
+      .catch((err) => {
         setError(
-          "No se pudo cargar la informacion financiera. Revisa la API de backend.",
+          err instanceof Error
+            ? err.message
+            : "No se pudo cargar la información financiera. Revisa la conexión con el backend."
         );
       })
       .finally(() => {
@@ -50,7 +71,7 @@ function App() {
 
           {error ? (
             <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive-foreground">
-              {error}
+              <strong>Error:</strong> {error}
             </div>
           ) : null}
 

@@ -5,8 +5,8 @@ from collections import defaultdict
 from datetime import date, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Query, HTTPException
+from pydantic import BaseModel, Field
 
 OperationType = Literal["income", "outcome"]
 Category = Literal["suppliers", "sales",
@@ -15,13 +15,15 @@ BusinessType = Literal["B2B", "B2C"]
 GroupBy = Literal["day", "week", "month"]
 
 OUTCOME_CATEGORIES = ["suppliers", "operational", "administrative", "others"]
+MAX_DAYS_RANGE = 365
+API_VERSION = "1.0.0"
 
 router = APIRouter()
 
 
 class FinancialMovement(BaseModel):
     create_date: date
-    amount: float
+    amount: float = Field(..., gt=0, description="Amount must be positive")
     operation_type: OperationType
     category: Category
     business_type: BusinessType
@@ -60,6 +62,16 @@ class MetricsAlert(BaseModel):
     outcome_total: float
     baseline_average: float
     increase_ratio: float
+
+
+def _validate_date_range(start_date: date | None, end_date: date | None) -> None:
+    """Validate date range parameters."""
+    if start_date and end_date and start_date > end_date:
+        raise ValueError("start_date must be <= end_date")
+    if start_date and end_date:
+        delta = (end_date - start_date).days
+        if delta > MAX_DAYS_RANGE:
+            raise ValueError(f"Date range cannot exceed {MAX_DAYS_RANGE} days")
 
 
 def _year_for_month(month: int, today: date) -> int:
@@ -149,6 +161,8 @@ def ensure_chronological_order(movements: list[FinancialMovement]) -> list[Finan
 
 def build_metrics_facets(movements: list[FinancialMovement]) -> MetricsFacets:
     ordered = ensure_chronological_order(movements)
+    if not ordered:
+        raise ValueError("No movements available for facets")
     return MetricsFacets(
         operation_types=sorted({item.operation_type for item in ordered}),
         business_types=sorted({item.business_type for item in ordered}),
@@ -242,16 +256,22 @@ def detect_outcome_alerts(
 
 @router.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok"}
+    return {"status": "ok", "version": API_VERSION}
 
 
-@router.get("/api/metrics", response_model=list[FinancialMovement])
+@router.get("/metrics", response_model=list[FinancialMovement])
 def get_metrics(
-    start_date: date | None = Query(default=None),
-    end_date: date | None = Query(default=None),
-    category: Category | None = Query(default=None),
-    operation_type: OperationType | None = Query(default=None),
+    start_date: date | None = Query(default=None, description="Start date (YYYY-MM-DD)"),
+    end_date: date | None = Query(default=None, description="End date (YYYY-MM-DD)"),
+    category: Category | None = Query(default=None, description="Filter by category"),
+    operation_type: OperationType | None = Query(default=None, description="Filter by operation type"),
 ) -> list[FinancialMovement]:
+    """Get financial movements with optional filters."""
+    try:
+        _validate_date_range(start_date, end_date)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    
     movements = generate_mock_movements(seed=42)
     filtered = filter_movements(
         movements, start_date, end_date, category, operation_type
@@ -259,21 +279,31 @@ def get_metrics(
     return ensure_chronological_order(filtered)
 
 
-@router.get("/api/metrics/facets", response_model=MetricsFacets)
+@router.get("/metrics/facets", response_model=MetricsFacets)
 def get_metrics_facets() -> MetricsFacets:
-    movements = generate_mock_movements(seed=42)
-    return build_metrics_facets(movements)
+    """Get available filter options (categories, types, date range)."""
+    try:
+        movements = generate_mock_movements(seed=42)
+        return build_metrics_facets(movements)
+    except ValueError as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.get("/api/metrics/summary", response_model=list[MetricsSummaryItem])
+@router.get("/metrics/summary", response_model=list[MetricsSummaryItem])
 def get_metrics_summary(
-    group_by: GroupBy = Query(default="month"),
-    start_date: date | None = Query(default=None),
-    end_date: date | None = Query(default=None),
-    category: Category | None = Query(default=None),
-    operation_type: OperationType | None = Query(default=None),
-    business_type: BusinessType | None = Query(default=None),
+    group_by: GroupBy = Query(default="month", description="Group by period: day, week, or month"),
+    start_date: date | None = Query(default=None, description="Start date (YYYY-MM-DD)"),
+    end_date: date | None = Query(default=None, description="End date (YYYY-MM-DD)"),
+    category: Category | None = Query(default=None, description="Filter by category"),
+    operation_type: OperationType | None = Query(default=None, description="Filter by operation type"),
+    business_type: BusinessType | None = Query(default=None, description="Filter by business type"),
 ) -> list[MetricsSummaryItem]:
+    """Get metrics summary aggregated by period."""
+    try:
+        _validate_date_range(start_date, end_date)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    
     movements = generate_mock_movements(seed=42)
     if business_type is not None:
         movements = [
@@ -284,14 +314,20 @@ def get_metrics_summary(
     return summarize_movements(filtered, group_by)
 
 
-@router.get("/api/metrics/categories/top", response_model=list[TopCategoryItem])
+@router.get("/metrics/categories/top", response_model=list[TopCategoryItem])
 def get_top_categories(
-    operation_type: OperationType = Query(default="outcome"),
-    limit: int = Query(default=5, ge=1, le=20),
-    start_date: date | None = Query(default=None),
-    end_date: date | None = Query(default=None),
-    business_type: BusinessType | None = Query(default=None),
+    operation_type: OperationType = Query(default="outcome", description="Operation type: income or outcome"),
+    limit: int = Query(default=5, ge=1, le=20, description="Max number of categories (1-20)"),
+    start_date: date | None = Query(default=None, description="Start date (YYYY-MM-DD)"),
+    end_date: date | None = Query(default=None, description="End date (YYYY-MM-DD)"),
+    business_type: BusinessType | None = Query(default=None, description="Filter by business type"),
 ) -> list[TopCategoryItem]:
+    """Get top categories by amount for a given operation type."""
+    try:
+        _validate_date_range(start_date, end_date)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    
     movements = generate_mock_movements(seed=42)
     if business_type is not None:
         movements = [
@@ -302,12 +338,18 @@ def get_top_categories(
     return build_top_categories(filtered, operation_type, limit)
 
 
-@router.get("/api/metrics/comparison", response_model=MetricsComparison)
+@router.get("/metrics/comparison", response_model=MetricsComparison)
 def get_metrics_comparison(
-    start_date: date = Query(...),
-    end_date: date = Query(...),
-    business_type: BusinessType | None = Query(default=None),
+    start_date: date = Query(..., description="Start date of current period (YYYY-MM-DD)"),
+    end_date: date = Query(..., description="End date of current period (YYYY-MM-DD)"),
+    business_type: BusinessType | None = Query(default=None, description="Filter by business type"),
 ) -> MetricsComparison:
+    """Compare metrics for current period vs previous period of same duration."""
+    try:
+        _validate_date_range(start_date, end_date)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    
     movements = generate_mock_movements(seed=42)
     if business_type is not None:
         movements = [
@@ -339,14 +381,22 @@ def get_metrics_comparison(
     )
 
 
-@router.get("/api/metrics/alerts", response_model=list[MetricsAlert])
+@router.get("/metrics/alerts", response_model=list[MetricsAlert])
 def get_metrics_alerts(
-    threshold: float = Query(default=0.3, ge=0),
-    group_by: GroupBy = Query(default="month"),
-    start_date: date | None = Query(default=None),
-    end_date: date | None = Query(default=None),
-    business_type: BusinessType | None = Query(default=None),
+    threshold: float = Query(default=0.3, ge=0, le=1, description="Alert threshold (0-1)"),
+    group_by: GroupBy = Query(default="month", description="Group by period: day, week, or month"),
+    start_date: date | None = Query(default=None, description="Start date (YYYY-MM-DD)"),
+    end_date: date | None = Query(default=None, description="End date (YYYY-MM-DD)"),
+    business_type: BusinessType | None = Query(default=None, description="Filter by business type"),
 ) -> list[MetricsAlert]:
+    """Detect anomalies in expenses that exceed threshold vs baseline."""
+    try:
+        _validate_date_range(start_date, end_date)
+        if not (0 <= threshold <= 1):
+            raise ValueError("threshold must be between 0 and 1")
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    
     movements = generate_mock_movements(seed=42)
     if business_type is not None:
         movements = [
@@ -359,13 +409,19 @@ def get_metrics_alerts(
     return detect_outcome_alerts(summary, threshold)
 
 
-@router.get("/api/metrics/b2b", response_model=list[FinancialMovement])
+@router.get("/metrics/b2b", response_model=list[FinancialMovement])
 def get_b2b_metrics(
-    start_date: date | None = Query(default=None),
-    end_date: date | None = Query(default=None),
-    category: Category | None = Query(default=None),
-    operation_type: OperationType | None = Query(default=None),
+    start_date: date | None = Query(default=None, description="Start date (YYYY-MM-DD)"),
+    end_date: date | None = Query(default=None, description="End date (YYYY-MM-DD)"),
+    category: Category | None = Query(default=None, description="Filter by category"),
+    operation_type: OperationType | None = Query(default=None, description="Filter by operation type"),
 ) -> list[FinancialMovement]:
+    """Get B2B metrics only."""
+    try:
+        _validate_date_range(start_date, end_date)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    
     movements = [
         movement for movement in generate_mock_movements(seed=42) if movement.business_type == "B2B"
     ]
@@ -375,13 +431,19 @@ def get_b2b_metrics(
     return ensure_chronological_order(filtered)
 
 
-@router.get("/api/metrics/b2c", response_model=list[FinancialMovement])
+@router.get("/metrics/b2c", response_model=list[FinancialMovement])
 def get_b2c_metrics(
-    start_date: date | None = Query(default=None),
-    end_date: date | None = Query(default=None),
-    category: Category | None = Query(default=None),
-    operation_type: OperationType | None = Query(default=None),
+    start_date: date | None = Query(default=None, description="Start date (YYYY-MM-DD)"),
+    end_date: date | None = Query(default=None, description="End date (YYYY-MM-DD)"),
+    category: Category | None = Query(default=None, description="Filter by category"),
+    operation_type: OperationType | None = Query(default=None, description="Filter by operation type"),
 ) -> list[FinancialMovement]:
+    """Get B2C metrics only."""
+    try:
+        _validate_date_range(start_date, end_date)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    
     movements = [
         movement for movement in generate_mock_movements(seed=42) if movement.business_type == "B2C"
     ]

@@ -3,14 +3,15 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
 
-// https://vite.dev/config/
+const API_URL = process.env.VITE_API_BASE_URL || "http://backend:8000";
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     host: "0.0.0.0",
     proxy: {
       "/api": {
-        target: "http://backend:8000",
+        target: API_URL,
         changeOrigin: true,
       },
     },
