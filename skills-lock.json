@@ -7,6 +7,20 @@
       "source": "addyosmani/web-quality-skills",
       "sourceType": "github"
     },
+    "gws-forms": {
+      "commit": "a03c82b813732736e64d62910fd98f48b01a40c7",
+      "computedHash": "27e30c392bf33e764f9016b53db3de9e294d0982d9e97194620a575785a3536f",
+      "skillPath": "skills/gws-forms/SKILL.md",
+      "source": "googleworkspace/cli",
+      "sourceType": "github"
+    },
+    "performance": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "06902ebc4a8b91bfb8d1a99a03f186f0535b03d1a776ef751206104ef9b86c4c",
+      "skillPath": "skills/performance/SKILL.md",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
+    },
     "vercel-react-best-practices": {
       "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
       "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",

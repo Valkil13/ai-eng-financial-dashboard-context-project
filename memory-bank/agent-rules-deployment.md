@@ -218,6 +218,25 @@ grep -r "^def test_" backend/tests/ | head -20
 - **Status**: ✅ Active and enforced for all future agent edits
 - **Last Updated**: 2026-12-05
 
+## Skills Layer Added
+
+**Last reviewed**: 2026-12-16
+
+The project now supplements the enforceable rules with `.agents/skills/`:
+
+| Skill | Scope |
+|---|---|
+| `vercel-react-best-practices` | React/Vite performance and bundle guidance. |
+| `accessibility` | WCAG 2.2 audit and remediation workflow. |
+| `performance` | Evidence-led browser performance measurement. |
+| `financial-api-contract-sync` | Project-specific OpenAPI/Pydantic/TypeScript synchronization. |
+| `gws-forms` | Optional Google Forms CLI workflows; requires external `gws` setup. |
+
+External skills are pinned in `skills-lock.json`. The inherited
+`financial-api-contract-sync` skill is not interchangeable with community
+guidance: it protects this repository's `/api/v1` compatibility, financial
+domain constraints, and runtime response validation.
+
 ## Maintenance
 
 ### When to Update Rules

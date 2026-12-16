@@ -1,6 +1,6 @@
 # Current Project State
 
-Last reviewed: 2026-12-05
+Last reviewed: 2026-12-16
 
 ## Implemented
 
@@ -12,6 +12,9 @@ Last reviewed: 2026-12-05
 - Profit-percentage chart.
 - Loading skeleton states.
 - API error display and empty-data handling.
+- Runtime validation of `/api/v1/metrics` responses before they enter application state.
+- Accessible chart navigation with keyboard support and screen-reader data tables.
+- Lazy-loaded chart chunks to keep Recharts out of the initial bundle.
 - Frontend aggregation helpers with Vitest coverage for normal and zero-income cases.
 
 ### API
@@ -41,6 +44,13 @@ The backend provides typed request/response models, date-range validation, posit
   - Each rule includes: violation examples, correct implementations, pre-edit checklists, verification commands
   - 100+ code examples | 50+ verification commands | 25+ pre-edit checklists
 - This `memory-bank/` records architecture, stack, and current state.
+- `.agents/skills/` contains reusable community and project-specific agent skills.
+  - `vercel-react-best-practices`: React/Vite performance and bundle patterns.
+  - `accessibility`: WCAG 2.2 audit and remediation guidance.
+  - `performance`: evidence-led web performance measurement guidance.
+  - `gws-forms`: optional Google Forms CLI workflows; requires `gws` and its shared authentication skill.
+  - `financial-api-contract-sync`: repository-specific FastAPI/OpenAPI/TypeScript contract workflow.
+- `skills-lock.json` pins the installed external skills to source commits and hashes.
 
 ## Development workflow
 
@@ -65,6 +75,10 @@ npm run test
 npm run build
 ```
 
+The current frontend suite covers API contract parsing as well as KPI and monthly
+aggregation behavior. The tested production build emits separate chart chunks;
+the initial application chunk is approximately 188 kB uncompressed.
+
 Backend checks:
 
 ```bash
@@ -81,6 +95,8 @@ pytest tests/
 5. The production CORS branch falls back to `http://localhost:5173` when `FRONTEND_URL` is missing. A deployment should provide and validate that variable rather than rely on the fallback.
 6. Compose is configured for development and publishes the debug port.
 7. Historical documentation describes some earlier endpoint and response assumptions; implementation and current agent rules take precedence unless deliberately migrated.
+8. The `gws-forms` skill is external and optional. Its shared authentication
+   prerequisite is not currently part of this repository.
 
 ## Next likely improvements
 
@@ -90,6 +106,7 @@ pytest tests/
 - Add frontend interaction/component testing if interactive filters or controls are introduced.
 - Introduce persistence and service boundaries only when the prototype needs real data.
 - Add deployment-specific Compose configuration that does not publish debugpy.
+- Automate comparison of OpenAPI `FinancialMovement` with the frontend parser in CI.
 
 ## Update policy
 

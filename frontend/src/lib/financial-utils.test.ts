@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { parseFinancialMovements } from "./financial-types";
 import {
   computeKPIs,
   computeMonthlyData,
@@ -31,6 +32,41 @@ const sampleMovements: FinancialMovement[] = [
     business_type: "B2C",
   },
 ];
+
+describe("parseFinancialMovements", () => {
+  it("accepts valid financial movement responses", () => {
+    expect(parseFinancialMovements(sampleMovements)).toEqual(sampleMovements);
+  });
+
+  it("rejects responses with invalid API contract values", () => {
+    expect(() =>
+      parseFinancialMovements([
+        {
+          ...sampleMovements[0],
+          create_date: "2024-02-30",
+        },
+      ])
+    ).toThrow("invalid financial movement response");
+
+    expect(() =>
+      parseFinancialMovements([
+        {
+          ...sampleMovements[0],
+          operation_type: "refund",
+        },
+      ])
+    ).toThrow("invalid financial movement response");
+
+    expect(() =>
+      parseFinancialMovements([
+        {
+          ...sampleMovements[0],
+          amount: 0,
+        },
+      ])
+    ).toThrow("invalid financial movement response");
+  });
+});
 
 describe("computeKPIs", () => {
   it("calculates totals and profit values", () => {

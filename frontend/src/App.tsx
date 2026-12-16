@@ -4,6 +4,7 @@ import { KPIRow } from "@/components/dashboard/kpi-row";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  parseFinancialMovements,
   type FinancialMovement,
   type KPIMetrics,
   type MonthlyDataPoint,
@@ -38,7 +39,7 @@ async function fetchFinancialData(): Promise<FinancialMovement[]> {
       );
     }
     
-    return await response.json();
+    return parseFinancialMovements(await response.json());
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     throw new Error(`Failed to fetch financial data: ${message}`);
