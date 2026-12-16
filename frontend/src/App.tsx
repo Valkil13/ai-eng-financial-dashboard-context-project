@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { DashboardHeader } from "@/components/dashboard/dashboard-header";
 import { KPIRow } from "@/components/dashboard/kpi-row";
-import { IncomeOutcomeChart } from "@/components/dashboard/income-outcome-chart";
-import { ProfitPercentChart } from "@/components/dashboard/profit-percent-chart";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   type FinancialMovement,
   type KPIMetrics,
@@ -12,6 +12,17 @@ import { computeKPIs, computeMonthlyData } from "@/lib/financial-utils";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 const API_ENDPOINT = `${API_BASE_URL}/api/v1/metrics`;
+
+const IncomeOutcomeChart = lazy(() =>
+  import("@/components/dashboard/income-outcome-chart").then((module) => ({
+    default: module.IncomeOutcomeChart,
+  }))
+);
+const ProfitPercentChart = lazy(() =>
+  import("@/components/dashboard/profit-percent-chart").then((module) => ({
+    default: module.ProfitPercentChart,
+  }))
+);
 
 async function fetchFinancialData(): Promise<FinancialMovement[]> {
   try {
@@ -34,9 +45,25 @@ async function fetchFinancialData(): Promise<FinancialMovement[]> {
   }
 }
 
+function ChartLoadingPlaceholder() {
+  return (
+    <Card className="border-border/60">
+      <CardHeader className="pb-4">
+        <Skeleton className="h-5 w-52" />
+        <Skeleton className="mt-1 h-3 w-64" />
+      </CardHeader>
+      <CardContent>
+        <Skeleton className="h-[280px] w-full rounded-lg" />
+      </CardContent>
+    </Card>
+  );
+}
+
 function App() {
-  const [metrics, setMetrics] = useState<KPIMetrics | null>(null);
-  const [monthlyData, setMonthlyData] = useState<MonthlyDataPoint[]>([]);
+  const [dashboardData, setDashboardData] = useState<{
+    metrics: KPIMetrics;
+    monthlyData: MonthlyDataPoint[];
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,8 +74,10 @@ function App() {
           setError("No data available from the API.");
           return;
         }
-        setMetrics(computeKPIs(movements));
-        setMonthlyData(computeMonthlyData(movements));
+        setDashboardData({
+          metrics: computeKPIs(movements),
+          monthlyData: computeMonthlyData(movements),
+        });
         setError(null);
       })
       .catch((err) => {
@@ -64,27 +93,49 @@ function App() {
   }, []);
 
   return (
-    <main className="dark min-h-screen bg-background text-foreground">
+    <main
+      className="dark min-h-screen bg-background text-foreground"
+      aria-busy={loading}
+    >
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
         <div className="flex flex-col gap-8">
           <DashboardHeader period="2024 - Full Year" />
 
+          {loading ? (
+            <p className="sr-only" role="status">
+              Loading financial metrics and charts.
+            </p>
+          ) : null}
+
           {error ? (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive-foreground">
+            <div
+              className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive-foreground"
+              role="alert"
+            >
               <strong>Error:</strong> {error}
             </div>
           ) : null}
 
           <section aria-label="Key performance indicators">
-            <KPIRow metrics={metrics} loading={loading} />
+            <KPIRow metrics={dashboardData?.metrics ?? null} loading={loading} />
           </section>
 
           <section
             aria-label="Financial charts"
             className="grid grid-cols-1 gap-4 xl:grid-cols-2"
           >
-            <IncomeOutcomeChart data={monthlyData} loading={loading} />
-            <ProfitPercentChart data={monthlyData} loading={loading} />
+            <Suspense fallback={<ChartLoadingPlaceholder />}>
+              <IncomeOutcomeChart
+                data={dashboardData?.monthlyData ?? []}
+                loading={loading}
+              />
+            </Suspense>
+            <Suspense fallback={<ChartLoadingPlaceholder />}>
+              <ProfitPercentChart
+                data={dashboardData?.monthlyData ?? []}
+                loading={loading}
+              />
+            </Suspense>
           </section>
         </div>
       </div>
